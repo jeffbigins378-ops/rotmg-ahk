@@ -1,0 +1,43 @@
+{
+  "actions": [
+    {
+      "id": "dodge_projectile_fast",
+      "steps": [
+        {
+          "type": "dodgePerpendicularAdvanced",
+          "decision": "smart",
+          "xdead": 16,
+          "ydead": 16,
+          "biasDead": 10,
+          "minTap": 22,
+          "maxTap": 58,
+          "divisor": 7,
+          "burstCount": 2,
+          "burstGap": 8,
+          "tapJitter": 3,
+          "rememberMs": 180,
+          "recenterScale": 1.0
+        }
+      ]
+    },
+    {
+      "id": "target_enemy_until_gone",
+      "steps": [
+        {
+          "type": "targetAndAttackUntilGone",
+          "mouseSpeed": 0,
+          "clickOffsetX": 8,
+          "clickOffsetY": 8,
+          "clickEveryLoop": true,
+          "sequence": ["Space", "1"],
+          "keyPressMs": 35,
+          "betweenKeysMs": 18,
+          "loopDelayMs": 30,
+          "maxAttackMs": 2500,
+          "reacquireEachLoop": true,
+          "matchVariation": "*25"
+        }
+      ]
+    }
+  ]
+}

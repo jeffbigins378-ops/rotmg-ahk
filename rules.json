@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "id": "projectile_dodge_fast_rule",
+      "enabled": true,
+      "priority": 1,
+      "action": "dodge_projectile_fast",
+      "cooldown": 110,
+      "region": [
+        0.05,
+        0.05,
+        0.95,
+        0.95
+      ],
+      "options": "*25",
+      "imageFolder": "projectiles"
+    },
+    {
+      "id": "enemy_target_rule",
+      "enabled": true,
+      "priority": 2,
+      "imageFolder": "enemies",
+      "action": "target_enemy_until_gone",
+      "cooldown": 80,
+      "region": [
+        0.08,
+        0.05,
+        0.92,
+        0.95
+      ],
+      "options": "*25"
+    }
+  ]
+}
