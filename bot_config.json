@@ -188,6 +188,29 @@
     ]
   },
 
+  "autoDrinkPots": {
+    "enabled": false,
+    "drinkDelayMs": 500,
+    "inventoryRegion": [0.65, 0.30, 0.95, 0.85]
+  },
+
+  "inventoryManager": {
+    "autoSort": false,
+    "autoTrash": false,
+    "trashIntervalMs": 5000,
+    "inventoryRegion": [0.65, 0.30, 0.95, 0.85]
+  },
+
+  "pathRecorder": {
+    "enabled": false,
+    "tickMs": 200
+  },
+
+  "minimapNav": {
+    "enabled": false,
+    "minimapRegion": [0.82, 0.02, 0.98, 0.20]
+  },
+
   "notifications": {
     "soundOnDeath": true,
     "soundOnDisconnect": true,

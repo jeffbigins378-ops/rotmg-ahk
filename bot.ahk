@@ -1,10 +1,12 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 #Include MiniJSON.ahk
+#Include gui.ahk
 
 ; ==============================================================================
 ; GLOBALS & STATE
 ; ==============================================================================
+global BotGui := ""
 global TargetExe := ""
 global Running := false
 global Spamming := false
@@ -17,6 +19,10 @@ global Cfg := {}
 global ClassProfile := {}
 global ChatMessages := []
 global ChatMsgIndex := 0
+global ThreatHistory := []
+global LastDrinkCheck := 0
+global LastTrashCheck := 0
+global LastInventorySort := 0
 
 ; Stats tracking
 global Stats := {
@@ -52,6 +58,14 @@ try {
     LoadAllConfigs()
 } catch as err {
     MsgBox("Config Error: " err.Message)
+}
+
+; Build and show the GUI
+try {
+    BuildGUI()
+    SyncGuiFromConfig()
+} catch as err {
+    ; GUI is optional - bot works without it
 }
 
 ; ==============================================================================
@@ -134,6 +148,8 @@ MainLoop() {
                     ProcessWindow(hwnd)
                     CheckAutoAbility(hwnd)
                     CheckAutoLoot(hwnd)
+                    CheckAutoDrinkStatPots(hwnd)
+                    CheckAutoTrashItems(hwnd)
                 }
             }
         }
@@ -141,8 +157,10 @@ MainLoop() {
         ; Anti-AFK runs regardless
         CheckAntiAfk()
 
-        ; Update overlay
+        ; Update overlay and GUI
         UpdateOverlay()
+        UpdateGuiStats()
+        UpdateGuiStatus()
 
         delay := GetCfg("general.loopDelayMs", 40)
         Sleep(delay)
@@ -644,11 +662,20 @@ DoDodge(step, hwnd, fx, fy, x, y, w, h) {
     if (Abs(dx) < deadX && Abs(dy) < deadY)
         return
 
-    ; Perpendicular dodge - move perpendicular to threat direction
-    if (Abs(dy) > Abs(dx)) {
-        key := (fx < cx) ? "d" : "a"
+    ; Record threat for heatmap tracking
+    RecordThreatDirection(fx, fy, cx, cy)
+
+    ; Try threat-aware dodge first (uses accumulated data)
+    smartKey := GetSafestDodgeDirection(cx, cy)
+    if (smartKey != "" && GetCfg("autoDodge.useThreatMap", false)) {
+        key := smartKey
     } else {
-        key := (fy < cy) ? "s" : "w"
+        ; Fallback: perpendicular dodge
+        if (Abs(dy) > Abs(dx)) {
+            key := (fx < cx) ? "d" : "a"
+        } else {
+            key := (fy < cy) ? "s" : "w"
+        }
     }
 
     ; Burst dodge for faster reaction
@@ -1053,6 +1080,177 @@ DumpStats() {
     msg .= "Messages spammed: " Stats.messagesSpammed
 
     ShowStatus(msg, 5000)
+}
+
+; ==============================================================================
+; AUTO DRINK STAT POTIONS
+; ==============================================================================
+
+CheckAutoDrinkStatPots(hwnd) {
+    global LastDrinkCheck, Stats
+
+    ; Check if feature is enabled (from GUI checkbox - default off)
+    if !GetCfg("autoDrinkPots.enabled", false)
+        return
+
+    drinkDelay := GetCfg("autoDrinkPots.drinkDelayMs", 500)
+    if (A_TickCount - LastDrinkCheck) < drinkDelay
+        return
+    LastDrinkCheck := A_TickCount
+
+    WinGetClientPos(&x, &y, &w, &h, "ahk_id " hwnd)
+    if (w <= 0 || h <= 0)
+        return
+
+    ; Look for stat potion images in inventory area
+    folder := "stat_potions"
+    folderPath := A_ScriptDir "\imgs\" folder
+
+    if !FileExist(folderPath)
+        return
+
+    ; Inventory is typically in the right side of the screen
+    invRegion := GetCfgArray("autoDrinkPots.inventoryRegion", [0.65, 0.30, 0.95, 0.85])
+    rx1 := x + Round(w * invRegion[1])
+    ry1 := y + Round(h * invRegion[2])
+    rx2 := x + Round(w * invRegion[3])
+    ry2 := y + Round(h * invRegion[4])
+
+    ; Check for each stat pot type
+    Loop Files, folderPath "\*.png"
+    {
+        if !Running || !WinActive("ahk_id " hwnd)
+            break
+
+        if ImageSearch(&fx, &fy, rx1, ry1, rx2, ry2, "*30 " A_LoopFileFullPath) {
+            ; Double-click the potion to drink it
+            MouseMove(fx, fy, 0)
+            Sleep(Random(30, 60))
+            Click(fx, fy, 2)
+            Sleep(Random(150, 300))
+            Stats.potionsUsed++
+            return ; One pot per cycle
+        }
+    }
+}
+
+; ==============================================================================
+; INVENTORY MANAGER (AUTO TRASH)
+; ==============================================================================
+
+CheckAutoTrashItems(hwnd) {
+    global LastTrashCheck
+
+    if !GetCfg("inventoryManager.autoTrash", false)
+        return
+
+    trashInterval := GetCfg("inventoryManager.trashIntervalMs", 5000)
+    if (A_TickCount - LastTrashCheck) < trashInterval
+        return
+    LastTrashCheck := A_TickCount
+
+    WinGetClientPos(&x, &y, &w, &h, "ahk_id " hwnd)
+    if (w <= 0 || h <= 0)
+        return
+
+    folder := "trash_items"
+    folderPath := A_ScriptDir "\imgs\" folder
+
+    if !FileExist(folderPath)
+        return
+
+    ; Inventory region
+    invRegion := GetCfgArray("inventoryManager.inventoryRegion", [0.65, 0.30, 0.95, 0.85])
+    rx1 := x + Round(w * invRegion[1])
+    ry1 := y + Round(h * invRegion[2])
+    rx2 := x + Round(w * invRegion[3])
+    ry2 := y + Round(h * invRegion[4])
+
+    ; Find trash items and drag them out of inventory
+    Loop Files, folderPath "\*.png"
+    {
+        if !Running || !WinActive("ahk_id " hwnd)
+            break
+
+        if ImageSearch(&fx, &fy, rx1, ry1, rx2, ry2, "*30 " A_LoopFileFullPath) {
+            ; Shift-click to drop, or drag outside inventory
+            MouseMove(fx, fy, 0)
+            Sleep(50)
+            ; Drag item to center of screen (ground) to drop it
+            dropX := x + (w // 2)
+            dropY := y + (h // 2)
+            Click(fx, fy, , "D") ; Mouse down
+            Sleep(100)
+            MouseMove(dropX, dropY, 5)
+            Sleep(50)
+            Click(, , , "U") ; Mouse up
+            Sleep(200)
+            return ; One item per cycle
+        }
+    }
+}
+
+; ==============================================================================
+; THREAT DIRECTION TRACKING
+; ==============================================================================
+
+RecordThreatDirection(fx, fy, cx, cy) {
+    global ThreatHistory
+
+    ; Track which direction threats come from
+    angle := ATan2(fy - cy, fx - cx)
+    ThreatHistory.Push({angle: angle, time: A_TickCount})
+
+    ; Prune old entries (keep last 3 seconds)
+    pruneTime := A_TickCount - 3000
+    newHistory := []
+    for entry in ThreatHistory {
+        if (entry.time > pruneTime)
+            newHistory.Push(entry)
+    }
+    ThreatHistory := newHistory
+}
+
+GetSafestDodgeDirection(cx, cy) {
+    global ThreatHistory
+
+    if (ThreatHistory.Length = 0)
+        return "" ; No data, use default dodge
+
+    ; Calculate average threat direction
+    sumX := 0, sumY := 0
+    for entry in ThreatHistory {
+        sumX += Cos(entry.angle)
+        sumY += Sin(entry.angle)
+    }
+
+    ; Safest direction is opposite to average threat
+    avgAngle := ATan2(sumY, sumX)
+    safeAngle := avgAngle + 3.14159 ; Opposite direction
+
+    ; Convert to WASD key
+    if (safeAngle >= -0.785 && safeAngle < 0.785)
+        return "d"
+    else if (safeAngle >= 0.785 && safeAngle < 2.356)
+        return "s"
+    else if (safeAngle >= -2.356 && safeAngle < -0.785)
+        return "w"
+    else
+        return "a"
+}
+
+ATan2(y, x) {
+    if (x > 0)
+        return ATan(y / x)
+    else if (x < 0 && y >= 0)
+        return ATan(y / x) + 3.14159
+    else if (x < 0 && y < 0)
+        return ATan(y / x) - 3.14159
+    else if (x = 0 && y > 0)
+        return 1.5708
+    else if (x = 0 && y < 0)
+        return -1.5708
+    return 0
 }
 
 ; ==============================================================================
