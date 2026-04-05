@@ -38,6 +38,18 @@
           "matchVariation": "*25"
         }
       ]
+    },
+    {
+      "id": "chat_spam_on_sight",
+      "steps": [
+        {
+          "type": "chatSpam",
+          "message": "gl hf",
+          "randomizeDelay": true,
+          "minDelayMs": 1200,
+          "maxDelayMs": 3000
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "chatSpammer": {
+    "enabled": true,
+    "minDelayMs": 2800,
+    "maxDelayMs": 6500,
+    "humanizeTyping": true,
+    "minTypeDelayMs": 18,
+    "maxTypeDelayMs": 65,
+    "randomOrder": true,
+    "loopMessages": true,
+    "prefixes": ["", " ", "  "],
+    "suffixes": ["", " .", " !", "~", " ..", ".."],
+    "messages": [
+      "selling life pots cheap",
+      "buying deca rings pm me",
+      "trade me good deals",
+      "selling tops 1 life each",
+      "pm me for trades",
+      "wts att def spd dex",
+      "buying ubhps and decas",
+      "selling old tops cheap",
+      "free stuff come trade",
+      "wtb life pots bulk"
+    ]
+  }
+}

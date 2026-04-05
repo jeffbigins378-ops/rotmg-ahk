@@ -7,10 +7,14 @@
 ; ==============================================================================
 global TargetExe := ""
 global Running := false
+global Spamming := false
 global ImageCache := Map() 
 global Rules := []
 global Actions := Map()
 global LastFire := Map()
+global ChatConfig := {}
+global ChatMessages := []
+global ChatMsgIndex := 0
 
 SetKeyDelay(-1, -1)
 SetMouseDelay(-1)
@@ -29,7 +33,8 @@ try {
 ; ==============================================================================
 F1::LockToActiveExe()    ; 1. Click game, press F1
 F2::ToggleBot()          ; 2. Start/Stop
-F4::ReloadConfig()       ; 3. Refresh images/JSON
+F3::ToggleChatSpam()     ; 3. Chat spammer on/off
+F4::ReloadConfig()       ; 4. Refresh images/JSON
 Esc::ExitApp()           ; EMERGENCY STOP
 
 ; ==============================================================================
@@ -176,6 +181,147 @@ ExecuteAction(action, rule, hwnd, fx, fy, x, y, w, h, imgPath) {
             key := (Abs(fy-cy) > Abs(fx-cx)) ? (fx < cx ? "d" : "a") : (fy < cy ? "s" : "w")
             Send("{" key " down}"), Sleep(50), Send("{" key " up}")
         }
+        else if (step.type == "chatSpam") {
+            ; One-shot chat message from action config
+            chatMsg := step.HasOwnProp("message") ? step.message : "gg"
+            SendChatMessage(chatMsg)
+            if (step.HasOwnProp("randomizeDelay") && step.randomizeDelay) {
+                minD := step.HasOwnProp("minDelayMs") ? step.minDelayMs : 1200
+                maxD := step.HasOwnProp("maxDelayMs") ? step.maxDelayMs : 3000
+                Sleep(Random(minD, maxD))
+            }
+        }
+    }
+}
+
+; ==============================================================================
+; CHAT SPAMMER
+; ==============================================================================
+
+ToggleChatSpam() {
+    global Spamming, TargetExe
+    if (TargetExe = "") {
+        MsgBox("Press F1 on your game window first!")
+        return
+    }
+    Spamming := !Spamming
+    ToolTip(Spamming ? "SPAM ON" : "SPAM OFF")
+    SetTimer(() => ToolTip(), -1000)
+    if Spamming
+        ChatSpamLoop()
+}
+
+ChatSpamLoop() {
+    global Spamming, TargetExe, ChatConfig, ChatMessages, ChatMsgIndex
+
+    ; Load chat config if not loaded yet
+    if (ChatMessages.Length = 0)
+        LoadChatConfig()
+
+    if (ChatMessages.Length = 0) {
+        MsgBox("No messages in chat_messages.json!")
+        Spamming := false
+        return
+    }
+
+    ; Shuffle on first run if random order enabled
+    if (ChatConfig.HasOwnProp("randomOrder") && ChatConfig.randomOrder)
+        ShuffleMessages()
+
+    while Spamming {
+        if !WinActive("ahk_exe " TargetExe) {
+            Sleep(200)
+            continue
+        }
+
+        ; Pick next message
+        ChatMsgIndex++
+        if (ChatMsgIndex > ChatMessages.Length) {
+            ChatMsgIndex := 1
+            ; Reshuffle each cycle for variety
+            if (ChatConfig.HasOwnProp("randomOrder") && ChatConfig.randomOrder)
+                ShuffleMessages()
+            ; Stop if not looping
+            if (ChatConfig.HasOwnProp("loopMessages") && !ChatConfig.loopMessages) {
+                Spamming := false
+                ToolTip("SPAM DONE")
+                SetTimer(() => ToolTip(), -1500)
+                break
+            }
+        }
+
+        msg := ChatMessages[ChatMsgIndex]
+
+        ; Apply random prefix
+        if (ChatConfig.HasOwnProp("prefixes") && ChatConfig.prefixes.Length > 0) {
+            pi := Random(1, ChatConfig.prefixes.Length)
+            msg := ChatConfig.prefixes[pi] . msg
+        }
+
+        ; Apply random suffix
+        if (ChatConfig.HasOwnProp("suffixes") && ChatConfig.suffixes.Length > 0) {
+            si := Random(1, ChatConfig.suffixes.Length)
+            msg := msg . ChatConfig.suffixes[si]
+        }
+
+        ; Send message: Enter to open chat, type, Enter to send
+        SendChatMessage(msg)
+
+        ; Humanized delay between messages
+        minD := ChatConfig.HasOwnProp("minDelayMs") ? ChatConfig.minDelayMs : 2800
+        maxD := ChatConfig.HasOwnProp("maxDelayMs") ? ChatConfig.maxDelayMs : 6500
+        Sleep(Random(minD, maxD))
+    }
+}
+
+SendChatMessage(msg) {
+    global ChatConfig
+
+    ; Open chat with Enter
+    Send("{Enter}")
+    Sleep(Random(80, 180))
+
+    ; Type message character by character for human-like feel
+    if (ChatConfig.HasOwnProp("humanizeTyping") && ChatConfig.humanizeTyping) {
+        minType := ChatConfig.HasOwnProp("minTypeDelayMs") ? ChatConfig.minTypeDelayMs : 18
+        maxType := ChatConfig.HasOwnProp("maxTypeDelayMs") ? ChatConfig.maxTypeDelayMs : 65
+        Loop Parse, msg {
+            SendText(A_LoopField)
+            Sleep(Random(minType, maxType))
+        }
+    } else {
+        SendText(msg)
+    }
+
+    Sleep(Random(40, 120))
+    ; Send with Enter
+    Send("{Enter}")
+    Sleep(Random(60, 150))
+}
+
+LoadChatConfig() {
+    global ChatConfig, ChatMessages, ChatMsgIndex, A_ScriptDir
+    try {
+        raw := MiniJSON.Load(FileRead(A_ScriptDir "\chat_messages.json"))
+        ChatConfig := raw.chatSpammer
+        ChatMessages := ChatConfig.messages
+        ChatMsgIndex := 0
+    } catch as err {
+        MsgBox("Chat config error: " err.Message)
+    }
+}
+
+ShuffleMessages() {
+    global ChatMessages
+    ; Fisher-Yates shuffle
+    n := ChatMessages.Length
+    i := n
+    while (i > 1) {
+        j := Random(1, i)
+        tmp := ChatMessages[i]
+        ChatMessages[i] := ChatMessages[j]
+        ChatMessages[j] := tmp
+        i--
     }
 }
 
@@ -201,9 +347,12 @@ IsReady(hwnd, id, ms) => !LastFire.Has(hwnd "|" id) || (A_TickCount - LastFire[h
 MarkCooldown(hwnd, id) => LastFire[hwnd "|" id] := A_TickCount
 
 ReloadConfig() {
-    global ImageCache
+    global ImageCache, ChatMessages, ChatMsgIndex
     ImageCache := Map()
+    ChatMessages := []
+    ChatMsgIndex := 0
     LoadConfigs()
-    ToolTip("♻️ Reloaded")
+    LoadChatConfig()
+    ToolTip("Reloaded configs + chat messages")
     SetTimer(() => ToolTip(), -1000)
 }
