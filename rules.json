@@ -6,12 +6,7 @@
       "priority": 1,
       "action": "dodge_projectile_fast",
       "cooldown": 110,
-      "region": [
-        0.05,
-        0.05,
-        0.95,
-        0.95
-      ],
+      "region": [0.05, 0.05, 0.95, 0.95],
       "options": "*25",
       "imageFolder": "projectiles"
     },
@@ -22,13 +17,28 @@
       "imageFolder": "enemies",
       "action": "target_enemy_until_gone",
       "cooldown": 80,
-      "region": [
-        0.08,
-        0.05,
-        0.92,
-        0.95
-      ],
+      "region": [0.08, 0.05, 0.92, 0.95],
       "options": "*25"
+    },
+    {
+      "id": "loot_bag_rule",
+      "enabled": true,
+      "priority": 3,
+      "imageFolder": "loot",
+      "action": "loot_bag",
+      "cooldown": 500,
+      "region": [0.15, 0.15, 0.85, 0.85],
+      "options": "*30"
+    },
+    {
+      "id": "hp_danger_nexus_rule",
+      "enabled": false,
+      "priority": 0,
+      "imageFolder": "hp_danger",
+      "action": "nexus_emergency",
+      "cooldown": 5000,
+      "region": [0.0, 0.85, 0.25, 1.0],
+      "options": "*20"
     }
   ]
 }

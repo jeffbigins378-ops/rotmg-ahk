@@ -38,6 +38,64 @@
           "matchVariation": "*25"
         }
       ]
+    },
+    {
+      "id": "loot_bag",
+      "steps": [
+        {
+          "type": "loot",
+          "mouseSpeed": 2,
+          "pickupKey": "0"
+        }
+      ]
+    },
+    {
+      "id": "nexus_emergency",
+      "steps": [
+        {
+          "type": "nexus",
+          "key": "r",
+          "doubleTap": true
+        }
+      ]
+    },
+    {
+      "id": "use_ability",
+      "steps": [
+        {
+          "type": "keypress",
+          "key": "Space",
+          "holdMs": 50
+        }
+      ]
+    },
+    {
+      "id": "dodge_then_attack",
+      "steps": [
+        {
+          "type": "dodgePerpendicularAdvanced",
+          "decision": "smart",
+          "xdead": 12,
+          "ydead": 12,
+          "biasDead": 8,
+          "minTap": 20,
+          "maxTap": 45,
+          "divisor": 8,
+          "burstCount": 1,
+          "burstGap": 0,
+          "tapJitter": 2,
+          "rememberMs": 150
+        },
+        {
+          "type": "wait",
+          "ms": 80
+        },
+        {
+          "type": "keypress",
+          "key": "Space",
+          "holdMs": 40
+        }
+      ]
     }
   ]
 }
