@@ -1,0 +1,220 @@
+{
+  "general": {
+    "loopDelayMs": 40,
+    "maxImageFiles": 50,
+    "imageVariation": "*25",
+    "debugMode": false,
+    "showOverlay": true,
+    "overlayUpdateMs": 500
+  },
+
+  "autoNexus": {
+    "enabled": true,
+    "hpThresholdPercent": 25,
+    "mpThresholdPercent": 0,
+    "nexusKey": "r",
+    "hpBarRegion": [0.42, 0.92, 0.58, 0.95],
+    "hpBarColor": "0xE03030",
+    "hpBarVariation": 30,
+    "checkIntervalMs": 80,
+    "panicNexusOnDeath": true,
+    "imageFolder": "hp_states"
+  },
+
+  "autoHeal": {
+    "enabled": true,
+    "hpPotKey": "f",
+    "mpPotKey": "v",
+    "hpPotThresholdPercent": 55,
+    "mpPotThresholdPercent": 30,
+    "cooldownMs": 500,
+    "useHpPots": true,
+    "useMpPots": true,
+    "imageFolder": "hp_states"
+  },
+
+  "autoAbility": {
+    "enabled": true,
+    "abilityKey": "Space",
+    "cooldownMs": 1200,
+    "onlyWhenEnemyVisible": true,
+    "burstCount": 1,
+    "burstGapMs": 100
+  },
+
+  "autoDodge": {
+    "enabled": true,
+    "minTapMs": 22,
+    "maxTapMs": 58,
+    "burstCount": 2,
+    "burstGapMs": 8,
+    "deadZoneX": 16,
+    "deadZoneY": 16,
+    "recenterEnabled": false,
+    "recenterScale": 1.0,
+    "rememberMs": 180
+  },
+
+  "autoLoot": {
+    "enabled": true,
+    "lootBagRegion": [0.15, 0.15, 0.85, 0.85],
+    "walkToLootMs": 300,
+    "pickupDelayMs": 150,
+    "maxBagsPerCycle": 3,
+    "priorityBags": ["white", "orange", "red", "gold", "cyan"],
+    "ignoreBags": ["brown"],
+    "imageFolder": "loot_bags",
+    "pickupKeys": ["1", "2", "3", "4", "5", "6", "7", "8"],
+    "closeWindowKey": "Escape"
+  },
+
+  "antiAFK": {
+    "enabled": true,
+    "intervalMs": 45000,
+    "actions": ["moveRandom", "rotate"],
+    "moveDistanceMs": 80,
+    "rotateKey": "e"
+  },
+
+  "autoReconnect": {
+    "enabled": true,
+    "checkIntervalMs": 3000,
+    "reconnectDelayMs": 5000,
+    "maxRetries": 5,
+    "imageFolder": "ui_states",
+    "disconnectImages": ["disconnect_popup", "connection_lost"],
+    "menuImages": ["main_menu", "char_select"],
+    "playButtonRegion": [0.35, 0.55, 0.65, 0.70],
+    "charSelectRegion": [0.10, 0.20, 0.90, 0.80]
+  },
+
+  "deathDetection": {
+    "enabled": true,
+    "imageFolder": "ui_states",
+    "deathImages": ["death_screen", "fame_screen"],
+    "checkRegion": [0.20, 0.20, 0.80, 0.80],
+    "onDeath": "stopAndNotify",
+    "autoRespawn": false,
+    "respawnDelayMs": 3000
+  },
+
+  "autoFollow": {
+    "enabled": false,
+    "playerName": "",
+    "teleportKey": "",
+    "followDistancePx": 50,
+    "reteleportCooldownMs": 8000
+  },
+
+  "classProfiles": {
+    "default": {
+      "abilityKey": "Space",
+      "hpPotKey": "f",
+      "mpPotKey": "v",
+      "nexusKey": "r",
+      "attackSequence": ["Space"],
+      "dodgePriority": "high"
+    },
+    "wizard": {
+      "abilityKey": "Space",
+      "hpPotKey": "f",
+      "mpPotKey": "v",
+      "nexusKey": "r",
+      "attackSequence": ["Space", "Space"],
+      "abilityCooldownMs": 800,
+      "dodgePriority": "critical"
+    },
+    "knight": {
+      "abilityKey": "Space",
+      "hpPotKey": "f",
+      "mpPotKey": "v",
+      "nexusKey": "r",
+      "attackSequence": ["Space"],
+      "abilityCooldownMs": 600,
+      "dodgePriority": "medium"
+    },
+    "priest": {
+      "abilityKey": "Space",
+      "hpPotKey": "f",
+      "mpPotKey": "v",
+      "nexusKey": "r",
+      "attackSequence": ["Space"],
+      "abilityCooldownMs": 1000,
+      "dodgePriority": "high",
+      "autoHealParty": true
+    },
+    "rogue": {
+      "abilityKey": "Space",
+      "hpPotKey": "f",
+      "mpPotKey": "v",
+      "nexusKey": "r",
+      "attackSequence": ["Space"],
+      "abilityCooldownMs": 6500,
+      "dodgePriority": "low"
+    },
+    "archer": {
+      "abilityKey": "Space",
+      "hpPotKey": "f",
+      "mpPotKey": "v",
+      "nexusKey": "r",
+      "attackSequence": ["Space"],
+      "abilityCooldownMs": 1500,
+      "dodgePriority": "high"
+    }
+  },
+
+  "chatSpammer": {
+    "enabled": true,
+    "minDelayMs": 2800,
+    "maxDelayMs": 6500,
+    "humanizeTyping": true,
+    "minTypeDelayMs": 18,
+    "maxTypeDelayMs": 65,
+    "randomOrder": true,
+    "loopMessages": true,
+    "prefixes": ["", " ", "  "],
+    "suffixes": ["", " .", " !", "~", " ..", ".."],
+    "messages": [
+      "selling life pots cheap",
+      "buying deca rings pm me",
+      "trade me good deals",
+      "selling tops 1 life each",
+      "pm me for trades",
+      "wts att def spd dex",
+      "buying ubhps and decas",
+      "selling old tops cheap",
+      "free stuff come trade",
+      "wtb life pots bulk"
+    ]
+  },
+
+  "autoDrinkPots": {
+    "enabled": false,
+    "drinkDelayMs": 500,
+    "inventoryRegion": [0.65, 0.30, 0.95, 0.85]
+  },
+
+  "inventoryManager": {
+    "autoSort": false,
+    "autoTrash": false,
+    "trashIntervalMs": 5000,
+    "inventoryRegion": [0.65, 0.30, 0.95, 0.85]
+  },
+
+  "pathRecorder": {
+    "enabled": false,
+    "tickMs": 200
+  },
+
+  "minimapNav": {
+    "enabled": false,
+    "minimapRegion": [0.82, 0.02, 0.98, 0.20]
+  },
+
+  "notifications": {
+    "soundOnDeath": true,
+    "soundOnDisconnect": true,
+    "soundOnLoot": false,
+    "soundFile": "*48"
+  }
+}

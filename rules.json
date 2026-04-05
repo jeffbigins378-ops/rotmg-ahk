@@ -6,12 +6,7 @@
       "priority": 1,
       "action": "dodge_projectile_fast",
       "cooldown": 110,
-      "region": [
-        0.05,
-        0.05,
-        0.95,
-        0.95
-      ],
+      "region": [0.05, 0.05, 0.95, 0.95],
       "options": "*25",
       "imageFolder": "projectiles"
     },
@@ -22,12 +17,57 @@
       "imageFolder": "enemies",
       "action": "target_enemy_until_gone",
       "cooldown": 80,
-      "region": [
-        0.08,
-        0.05,
-        0.92,
-        0.95
-      ],
+      "region": [0.08, 0.05, 0.92, 0.95],
+      "options": "*25"
+    },
+    {
+      "id": "white_bag_loot_rule",
+      "enabled": true,
+      "priority": 3,
+      "imageFolder": "loot_bags",
+      "action": "loot_and_pickup",
+      "cooldown": 2000,
+      "region": [0.15, 0.15, 0.85, 0.85],
+      "options": "*30"
+    },
+    {
+      "id": "boss_dodge_rule",
+      "enabled": true,
+      "priority": 1,
+      "imageFolder": "boss_projectiles",
+      "action": "dodge_and_counter",
+      "cooldown": 80,
+      "region": [0.10, 0.10, 0.90, 0.90],
+      "options": "*20"
+    },
+    {
+      "id": "portal_enter_rule",
+      "enabled": false,
+      "priority": 5,
+      "imageFolder": "portals",
+      "action": "enter_portal",
+      "cooldown": 5000,
+      "region": [0.15, 0.15, 0.85, 0.85],
+      "options": "*25"
+    },
+    {
+      "id": "quest_marker_rule",
+      "enabled": true,
+      "priority": 4,
+      "imageFolder": "quest_markers",
+      "action": "move_toward_quest",
+      "cooldown": 500,
+      "region": [0.0, 0.0, 1.0, 0.15],
+      "options": "*30"
+    },
+    {
+      "id": "trade_request_rule",
+      "enabled": false,
+      "priority": 6,
+      "imageFolder": "ui_states",
+      "action": "accept_trade",
+      "cooldown": 3000,
+      "region": [0.30, 0.30, 0.70, 0.70],
       "options": "*25"
     }
   ]

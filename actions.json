@@ -11,7 +11,6 @@
           "biasDead": 10,
           "minTap": 22,
           "maxTap": 58,
-          "divisor": 7,
           "burstCount": 2,
           "burstGap": 8,
           "tapJitter": 3,
@@ -36,6 +35,101 @@
           "maxAttackMs": 2500,
           "reacquireEachLoop": true,
           "matchVariation": "*25"
+        }
+      ]
+    },
+    {
+      "id": "chat_spam_on_sight",
+      "steps": [
+        {
+          "type": "chatSpam",
+          "message": "gl hf",
+          "randomizeDelay": true,
+          "minDelayMs": 1200,
+          "maxDelayMs": 3000
+        }
+      ]
+    },
+    {
+      "id": "loot_and_pickup",
+      "steps": [
+        {
+          "type": "pickupLoot",
+          "walkMs": 350,
+          "pickupKeys": ["1", "2", "3", "4", "5", "6", "7", "8"]
+        },
+        {
+          "type": "wait",
+          "ms": 200
+        },
+        {
+          "type": "sendKeys",
+          "keys": ["Escape"],
+          "delayMs": 50
+        }
+      ]
+    },
+    {
+      "id": "dodge_and_counter",
+      "steps": [
+        {
+          "type": "dodgePerpendicularAdvanced",
+          "xdead": 12,
+          "ydead": 12,
+          "minTap": 30,
+          "maxTap": 70,
+          "burstCount": 3,
+          "burstGap": 6
+        },
+        {
+          "type": "useAbility",
+          "burstCount": 1,
+          "gapMs": 100
+        }
+      ]
+    },
+    {
+      "id": "enter_portal",
+      "steps": [
+        {
+          "type": "moveDirection",
+          "direction": "w",
+          "durationMs": 400
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "clickLocation",
+          "relX": 0.5,
+          "relY": 0.5,
+          "jitter": 5
+        }
+      ]
+    },
+    {
+      "id": "move_toward_quest",
+      "steps": [
+        {
+          "type": "moveDirection",
+          "direction": "w",
+          "durationMs": 600
+        }
+      ]
+    },
+    {
+      "id": "accept_trade",
+      "steps": [
+        {
+          "type": "clickLocation",
+          "relX": 0.5,
+          "relY": 0.55,
+          "jitter": 3
+        },
+        {
+          "type": "wait",
+          "ms": 1000
         }
       ]
     }
