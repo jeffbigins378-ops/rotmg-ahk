@@ -1,26 +1,179 @@
 {
   "chatSpammer": {
     "enabled": true,
-    "minDelayMs": 2800,
-    "maxDelayMs": 6500,
-    "humanizeTyping": true,
-    "minTypeDelayMs": 18,
-    "maxTypeDelayMs": 65,
-    "randomOrder": true,
-    "loopMessages": true,
-    "prefixes": ["", " ", "  "],
-    "suffixes": ["", " .", " !", "~", " ..", ".."],
-    "messages": [
-      "selling life pots cheap",
-      "buying deca rings pm me",
-      "trade me good deals",
-      "selling tops 1 life each",
-      "pm me for trades",
-      "wts att def spd dex",
-      "buying ubhps and decas",
-      "selling old tops cheap",
-      "free stuff come trade",
-      "wtb life pots bulk"
+
+    "timing": {
+      "minDelayMs": 2200,
+      "maxDelayMs": 5800,
+      "burstMode": true,
+      "burstCount": 3,
+      "burstDelayMs": 800,
+      "burstCooldownMs": 12000,
+      "jitterPercent": 25
+    },
+
+    "typing": {
+      "humanize": true,
+      "minCharDelayMs": 14,
+      "maxCharDelayMs": 72,
+      "wordPauseMs": 120,
+      "thinkingPauseChance": 0.08,
+      "thinkingPauseMs": 400,
+      "typoChance": 0.04,
+      "typoCorrect": true,
+      "erraticMode": false,
+      "erraticSpeedMultiplier": 3.0
+    },
+
+    "antiDetect": {
+      "enabled": true,
+      "leetSpeak": false,
+      "leetChance": 0.3,
+      "randomCapitalize": true,
+      "capChance": 0.06,
+      "invisibleChars": true,
+      "invisCharChance": 0.15,
+      "synonymSwap": true,
+      "homoglyphSwap": false,
+      "homoglyphChance": 0.1,
+      "neverRepeatLast": 5,
+      "mutateEveryNth": 1
+    },
+
+    "synonyms": {
+      "selling": ["wts", "selling", "sell", "s>"],
+      "buying": ["wtb", "buying", "buy", "b>"],
+      "cheap": ["cheap", "low price", "good deal", "ez price"],
+      "trading": ["trading", "trade", "t>"],
+      "pm": ["pm", "msg", "whisper", "dm", "message"],
+      "me": ["me", "me plz", "me pls"],
+      "life": ["life", "lif", "Life"],
+      "good": ["good", "great", "nice", "solid"],
+      "fast": ["fast", "quick", "speedy", "instant"]
+    },
+
+    "channels": {
+      "default": "",
+      "guild": "/g ",
+      "party": "/party ",
+      "whisper": "/tell {target} "
+    },
+
+    "activeChannel": "default",
+
+    "whisperTargets": [],
+
+    "rotation": {
+      "randomOrder": true,
+      "loopMessages": true,
+      "poolMode": "roundRobin",
+      "activePools": ["trade", "flex", "social"]
+    },
+
+    "prefixes": ["", " ", "  ", "   ", "- ", "> "],
+    "suffixes": ["", " .", " !", "~", " ..", "..", " :)", " ;)", "!", " <3", " :D", "..."],
+
+    "messagePools": {
+      "trade": [
+        "selling life pots cheap",
+        "buying deca rings pm me",
+        "trade me good deals",
+        "selling tops 1 life each",
+        "pm me for trades",
+        "wts att def spd dex",
+        "buying ubhps and decas",
+        "selling old tops cheap",
+        "wts life pots bulk discount",
+        "wtb life pots bulk",
+        "selling 8/8 gear sets cheap",
+        "wts pixie sword pm offer",
+        "buying any st sets pm me",
+        "selling inc pm me fast",
+        "wts crown offer in life",
+        "buying bracer and crown",
+        "selling skins cheap pm",
+        "wts vault chests 1 life each",
+        "buying char slots pm price",
+        "selling pots 8 for life"
+      ],
+      "flex": [
+        "just got a white bag lets go",
+        "8/8 knight ready to roll",
+        "who needs a guild inv",
+        "ppe btw",
+        "another white bag ez",
+        "maxed in 10 minutes lol",
+        "this game is too easy",
+        "ogmur drop lets gooo",
+        "jugg warrior reporting in",
+        "conflict orb is underrated"
+      ],
+      "social": [
+        "gg everyone",
+        "gl hf",
+        "nice dodge",
+        "who wants to run tombs",
+        "shatters anyone",
+        "lh chain starting soon",
+        "o3 run whos in",
+        "fungal chain pm for inv",
+        "cult run starting",
+        "void run need dps"
+      ],
+      "recruit": [
+        "active guild recruiting pm me",
+        "top 50 guild looking for members",
+        "guild recruiting 6/8+ pm",
+        "join our discord for runs",
+        "looking for active guild members",
+        "guild event tonight join up"
+      ],
+      "troll": [
+        "red star btw",
+        "nice 0/8",
+        "skill issue",
+        "just nexus lol",
+        "get good",
+        "first time?",
+        "imagine dying in glands",
+        "rotmg best game 2024"
+      ]
+    },
+
+    "templates": [
+      "selling {item} for {price} pm {action}",
+      "{greeting} anyone want to {activity}",
+      "wtb {item} paying {price}",
+      "{reaction} just got {item} from {dungeon}"
+    ],
+
+    "templateVars": {
+      "item": ["life pots", "deca", "ubhp", "crown", "tops", "old tops", "skins", "inc", "pixie", "bracer"],
+      "price": ["1 life", "2 life", "cheap", "good price", "3 att", "2 def", "offer"],
+      "action": ["me", "fast", "me quick", "me pls"],
+      "greeting": ["yo", "hey", "sup", "ayy"],
+      "activity": ["run tombs", "chain lh", "do shatters", "run o3", "fame train"],
+      "reaction": ["lets go", "omg", "wow", "no way", "bruh"],
+      "dungeon": ["shatters", "o3", "void", "cult", "tomb", "lh"]
+    },
+
+    "schedules": [
+      {
+        "pool": "trade",
+        "weight": 5
+      },
+      {
+        "pool": "social",
+        "weight": 3
+      },
+      {
+        "pool": "flex",
+        "weight": 2
+      },
+      {
+        "pool": "recruit",
+        "weight": 1
+      }
     ]
   }
 }

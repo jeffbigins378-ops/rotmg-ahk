@@ -50,6 +50,93 @@
           "maxDelayMs": 3000
         }
       ]
+    },
+    {
+      "id": "chat_trade_callout",
+      "steps": [
+        {
+          "type": "chatSpam",
+          "message": "selling tops cheap pm me",
+          "randomizeDelay": true,
+          "minDelayMs": 3000,
+          "maxDelayMs": 6000
+        }
+      ]
+    },
+    {
+      "id": "chat_white_bag_flex",
+      "steps": [
+        {
+          "type": "chatSpam",
+          "message": "white bag lets gooo",
+          "randomizeDelay": true,
+          "minDelayMs": 500,
+          "maxDelayMs": 1500
+        }
+      ]
+    },
+    {
+      "id": "chat_guild_recruit",
+      "steps": [
+        {
+          "type": "chatSpam",
+          "message": "active guild recruiting pm for inv",
+          "randomizeDelay": true,
+          "minDelayMs": 8000,
+          "maxDelayMs": 15000
+        }
+      ]
+    },
+    {
+      "id": "dodge_then_taunt",
+      "steps": [
+        {
+          "type": "dodgePerpendicularAdvanced",
+          "decision": "smart",
+          "xdead": 16,
+          "ydead": 16,
+          "biasDead": 10,
+          "minTap": 22,
+          "maxTap": 58,
+          "divisor": 7,
+          "burstCount": 2,
+          "burstGap": 8,
+          "tapJitter": 3,
+          "rememberMs": 180,
+          "recenterScale": 1.0
+        },
+        {
+          "type": "chatSpam",
+          "message": "nice try lol",
+          "randomizeDelay": false
+        }
+      ]
+    },
+    {
+      "id": "kill_and_celebrate",
+      "steps": [
+        {
+          "type": "targetAndAttackUntilGone",
+          "mouseSpeed": 0,
+          "clickOffsetX": 8,
+          "clickOffsetY": 8,
+          "clickEveryLoop": true,
+          "sequence": ["Space", "1"],
+          "keyPressMs": 35,
+          "betweenKeysMs": 18,
+          "loopDelayMs": 30,
+          "maxAttackMs": 2500,
+          "reacquireEachLoop": true,
+          "matchVariation": "*25"
+        },
+        {
+          "type": "chatSpam",
+          "message": "ez clap",
+          "randomizeDelay": true,
+          "minDelayMs": 200,
+          "maxDelayMs": 800
+        }
+      ]
     }
   ]
 }
