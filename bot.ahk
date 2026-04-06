@@ -12,6 +12,23 @@ global ImageCache := Map()
 global Rules := []
 global Actions := Map()
 global LastFire := Map()
+
+; --- AI Brain State ---
+global AIConfig := {}
+global BotState := "IDLE"
+global PrevState := "IDLE"
+global StateTimer := 0
+global HpPercent := 1.0
+global ThreatList := []
+global Memory := []
+global DeathCount := 0
+global LastHealTick := 0
+global LastAbilityTick := 0
+global TargetLock := {active: false, x: 0, y: 0, img: "", since: 0}
+global FrameMatches := []
+global AIStats := {ticks: 0, fights: 0, dodges: 0, heals: 0, retreats: 0, loots: 0, stateChanges: 0}
+
+; --- Chat Spammer State ---
 global ChatConfig := {}
 global ChatMessages := []
 global ChatMsgIndex := 0
@@ -29,6 +46,7 @@ CoordMode("Mouse", "Screen")
 ; Load config on startup
 try {
     LoadConfigs()
+    LoadAIConfig()
 } catch as err {
     MsgBox("Config Error: " err.Message)
 }
@@ -41,79 +59,293 @@ F2::ToggleBot()          ; 2. Start/Stop
 F3::ToggleChatSpam()     ; 3. Chat spammer on/off
 F4::ReloadConfig()       ; 4. Refresh images/JSON
 F5::ShowSpamStats()      ; 5. Show spam statistics
+F6::ShowAIStats()        ; 6. Show AI brain stats
 Esc::ExitApp()           ; EMERGENCY STOP
 
 ; ==============================================================================
-; THE CORE SYSTEM
+; CORE SYSTEM
 ; ==============================================================================
 
 LockToActiveExe() {
     global TargetExe
     hwnd := WinExist("A")
     if !hwnd {
-        ToolTip("❌ No active window found!")
+        ToolTip("No active window found!")
     } else {
         TargetExe := WinGetProcessName("ahk_id " hwnd)
-        ToolTip("✅ Locked to: " TargetExe)
+        ToolTip("Locked to: " TargetExe)
     }
     SetTimer(() => ToolTip(), -2000)
 }
 
 ToggleBot() {
-    global Running
+    global Running, BotState, AIStats
     if (TargetExe = "") {
         MsgBox("Press F1 on your game window first!")
         return
     }
     Running := !Running
-    ToolTip(Running ? "▶️ BOT ON" : "⏹️ BOT OFF")
-    SetTimer(() => ToolTip(), -1000)
+    if Running {
+        BotState := "IDLE"
+        AIStats.ticks := 0
+        ToolTip("BOT ON [AI Brain Active]")
+    } else {
+        ToolTip("BOT OFF | Ticks: " AIStats.ticks " | Fights: " AIStats.fights " | Dodges: " AIStats.dodges)
+    }
+    SetTimer(() => ToolTip(), -1500)
     if Running
         MainLoop()
 }
 
+ShowAIStats() {
+    global AIStats, BotState, HpPercent, ThreatList, Memory, DeathCount
+    threatCount := ThreatList.Length
+    memCount := Memory.Length
+    ToolTip(
+        "=== AI BRAIN STATS ===`n"
+        "State: " BotState "`n"
+        "HP: " Round(HpPercent * 100) "%`n"
+        "Threats tracked: " threatCount "`n"
+        "Memory events: " memCount "`n"
+        "Deaths: " DeathCount "`n"
+        "---`n"
+        "Ticks: " AIStats.ticks "`n"
+        "Fights: " AIStats.fights "`n"
+        "Dodges: " AIStats.dodges "`n"
+        "Heals: " AIStats.heals "`n"
+        "Retreats: " AIStats.retreats "`n"
+        "Loots: " AIStats.loots "`n"
+        "State changes: " AIStats.stateChanges
+    )
+    SetTimer(() => ToolTip(), -5000)
+}
+
+; ==============================================================================
+; AI MAIN LOOP - The Brain
+; ==============================================================================
+
 MainLoop() {
-    global Running, TargetExe
+    global Running, TargetExe, AIConfig, AIStats
+    tickRate := (AIConfig.HasOwnProp("tickRateMs")) ? AIConfig.tickRateMs : 35
+
     while Running {
-        ; SAFETY: Only act if the game window is currently active
-        if WinActive("ahk_exe " TargetExe) {
-            hwnd := WinExist("ahk_exe " TargetExe)
-            ProcessWindow(hwnd)
+        if !WinActive("ahk_exe " TargetExe) {
+            Sleep(100)
+            continue
         }
-        Sleep(40) ; Gives you room to move the mouse yourself
+
+        hwnd := WinExist("ahk_exe " TargetExe)
+        if !hwnd {
+            Sleep(100)
+            continue
+        }
+
+        AIStats.ticks++
+
+        ; === PERCEPTION: Gather all information ===
+        perception := GatherPerception(hwnd)
+        if !perception.valid {
+            Sleep(tickRate)
+            continue
+        }
+
+        ; === HEALTH CHECK: Read HP bar ===
+        UpdateHealthState(perception)
+
+        ; === THREAT ASSESSMENT: Score all detections ===
+        ScanAllRules(hwnd, perception)
+
+        ; === DECISION: Pick best state and action ===
+        DecideNextState(perception)
+
+        ; === EXECUTION: Act on the decision ===
+        ExecuteCurrentState(hwnd, perception)
+
+        ; === MEMORY: Record what happened ===
+        UpdateMemory()
+
+        ; === CLEANUP: Decay old threats ===
+        DecayThreats()
+
+        Sleep(tickRate)
     }
 }
 
-ProcessWindow(hwnd) {
-    global Rules, Actions
-    
+; ==============================================================================
+; PERCEPTION - See the world
+; ==============================================================================
+
+GatherPerception(hwnd) {
     WinGetClientPos(&x, &y, &w, &h, "ahk_id " hwnd)
     if (w <= 0 || h <= 0)
-        return
+        return {valid: false}
 
-    for _, rule in Rules {
+    cx := x + (w // 2)
+    cy := y + (h // 2)
+
+    return {
+        valid: true,
+        x: x, y: y, w: w, h: h,
+        cx: cx, cy: cy,
+        hwnd: hwnd
+    }
+}
+
+UpdateHealthState(perception) {
+    global AIConfig, HpPercent
+
+    if !AIConfig.HasOwnProp("health") || !AIConfig.health.enabled {
+        HpPercent := 1.0
+        return
+    }
+
+    hCfg := AIConfig.health
+    region := hCfg.barRegion
+    bx1 := perception.x + Round(perception.w * region[1])
+    by1 := perception.y + Round(perception.h * region[2])
+    bx2 := perception.x + Round(perception.w * region[3])
+    by2 := perception.y + Round(perception.h * region[4])
+
+    barWidth := bx2 - bx1
+    samples := hCfg.HasOwnProp("samplePoints") ? hCfg.samplePoints : 10
+    filledCount := 0
+
+    ; Sample pixels across the HP bar to estimate fill level
+    Loop samples {
+        sampleX := bx1 + Round(barWidth * (A_Index / samples))
+        sampleY := by1 + Round((by2 - by1) / 2)
+        try {
+            clr := PixelGetColor(sampleX, sampleY)
+            ; If pixel is NOT the empty/background color, HP is present there
+            if (clr != hCfg.emptyColor)
+                filledCount++
+        }
+    }
+
+    HpPercent := filledCount / samples
+}
+
+; ==============================================================================
+; SCANNING - Find everything on screen
+; ==============================================================================
+
+ScanAllRules(hwnd, perception) {
+    global Rules, FrameMatches, Running
+
+    FrameMatches := []
+
+    for idx, rule in Rules {
         if !Running || !WinActive("ahk_id " hwnd)
             break
 
         if (rule.HasOwnProp("enabled") && !rule.enabled)
             continue
 
-        ruleId := rule.HasOwnProp("id") ? rule.id : "rule" A_Index
+        ruleId := rule.HasOwnProp("id") ? rule.id : "rule" idx
         cd := rule.HasOwnProp("cooldown") ? rule.cooldown : 50
         if !IsReady(hwnd, ruleId, cd)
             continue
 
-        rect := ResolveRegion(rule, x, y, w, h)
+        rect := ResolveRegion(rule, perception.x, perception.y, perception.w, perception.h)
         options := rule.HasOwnProp("options") ? rule.options : "*25"
 
-        ; Search using the cached file list
         match := FindMatch(rule, rect, options)
-        
+
         if match.found {
-            if Actions.Has(rule.action) {
-                ExecuteAction(Actions[rule.action], rule, hwnd, match.fx, match.fy, x, y, w, h, match.path)
-                MarkCooldown(hwnd, ruleId)
-                return ; Stop after first successful match for stability
+            ; Calculate distance from center (player position)
+            dist := Sqrt((match.fx - perception.cx) ** 2 + (match.fy - perception.cy) ** 2)
+            maxDist := Sqrt(perception.w ** 2 + perception.h ** 2) / 2
+            proximity := 1.0 - (dist / maxDist)  ; 1.0 = on top of player, 0.0 = edge of screen
+
+            ; Determine rule category
+            category := rule.HasOwnProp("category") ? rule.category : "unknown"
+
+            FrameMatches.Push({
+                rule: rule,
+                ruleId: ruleId,
+                fx: match.fx,
+                fy: match.fy,
+                imgPath: match.path,
+                distance: dist,
+                proximity: proximity,
+                category: category,
+                score: 0
+            })
+        }
+    }
+
+    ; Score all matches using AI
+    ScoreMatches(perception)
+}
+
+ScoreMatches(perception) {
+    global FrameMatches, AIConfig, HpPercent, ThreatList, Memory
+
+    if !AIConfig.HasOwnProp("scoring")
+        return
+
+    scoring := AIConfig.scoring
+    personality := AIConfig.HasOwnProp("personality") ? AIConfig.personality : {aggressionWeight: 0.5, survivalWeight: 0.5, greedWeight: 0.5}
+
+    for m in FrameMatches {
+        score := scoring.HasOwnProp("basePriority") ? scoring.basePriority : 1.0
+
+        ; Rule's own priority
+        if m.rule.HasOwnProp("priority")
+            score += m.rule.priority
+
+        ; Proximity bonus: closer things are more urgent
+        proxBonus := scoring.HasOwnProp("proximityBonus") ? scoring.proximityBonus : 1.0
+        score += m.proximity * proxBonus
+
+        ; HP-based modifiers
+        if (m.category = "projectile" || m.category = "threat") {
+            ; Low HP = projectiles way more dangerous
+            if (HpPercent < 0.4)
+                score *= scoring.HasOwnProp("hpMultiplierLow") ? scoring.hpMultiplierLow : 2.0
+            if (HpPercent < 0.2)
+                score *= scoring.HasOwnProp("hpMultiplierCritical") ? scoring.hpMultiplierCritical : 4.0
+            ; Survival personality amplifies threat scores
+            score *= personality.survivalWeight
+        }
+        else if (m.category = "enemy") {
+            ; Aggression personality amplifies enemy targeting
+            score *= personality.aggressionWeight
+            ; But reduce if HP is low
+            if (HpPercent < 0.3)
+                score *= 0.3
+        }
+        else if (m.category = "loot") {
+            score *= personality.greedWeight
+            ; Don't loot if threats nearby
+            if (HasNearbyThreats(m.fx, m.fy, 120))
+                score *= 0.1
+        }
+
+        ; Recent threat bonus: things we've seen before are likely real threats
+        if (IsRecentThreat(m.fx, m.fy))
+            score *= scoring.HasOwnProp("recentThreatBonus") ? scoring.recentThreatBonus : 1.5
+
+        ; Death memory: if we've died a lot, boost survival scores
+        global DeathCount
+        if (DeathCount > 0 && (m.category = "projectile" || m.category = "threat")) {
+            retreatBias := AIConfig.HasOwnProp("memory") ? AIConfig.memory.retreatBiasPerDeath : 0.15
+            score *= (1.0 + DeathCount * retreatBias)
+        }
+
+        m.score := score
+    }
+
+    ; Sort by score descending (bubble sort - small array so fine)
+    n := FrameMatches.Length
+    Loop n - 1 {
+        i := A_Index
+        Loop n - i {
+            j := A_Index
+            if (FrameMatches[j].score < FrameMatches[j + 1].score) {
+                tmp := FrameMatches[j]
+                FrameMatches[j] := FrameMatches[j + 1]
+                FrameMatches[j + 1] := tmp
             }
         }
     }
@@ -121,74 +353,387 @@ ProcessWindow(hwnd) {
 
 FindMatch(rule, rect, options) {
     global ImageCache, A_ScriptDir
-    
+
     folder := rule.HasOwnProp("imageFolder") ? rule.imageFolder : ""
     if (folder = "")
         return {found: false}
-    
+
     folderPath := A_ScriptDir "\imgs\" folder
-    
-    ; Cache file list so we don't hit the disk 100 times a second
+
+    ; Cache file list so we don't hit disk constantly
     if !ImageCache.Has(folderPath) {
         files := []
-        Loop Files, folderPath "\*.png"
-            files.Push(A_LoopFileFullPath)
+        try {
+            Loop Files, folderPath "\*.png"
+                files.Push(A_LoopFileFullPath)
+        }
         ImageCache[folderPath] := files
     }
 
-    ; Scan files
     count := 0
     for imgPath in ImageCache[folderPath] {
-        if ImageSearch(&fx, &fy, rect[1], rect[2], rect[3], rect[4], options " " imgPath) {
-            return {found: true, fx: fx, fy: fy, path: imgPath}
+        try {
+            if ImageSearch(&fx, &fy, rect[1], rect[2], rect[3], rect[4], options " " imgPath)
+                return {found: true, fx: fx, fy: fy, path: imgPath}
         }
         count++
-        if (count > 50) {
-            break ; Performance cap
-        }
+        if (count > 50)
+            break
     }
     return {found: false}
 }
 
 ; ==============================================================================
-; ACTIONS
+; DECISION ENGINE - Pick what to do
+; ==============================================================================
+
+DecideNextState(perception) {
+    global BotState, PrevState, StateTimer, HpPercent, AIConfig
+    global FrameMatches, AIStats, ThreatList
+
+    newState := "IDLE"
+
+    ; === CRITICAL: Retreat/Nexus check (highest priority) ===
+    retreat := AIConfig.HasOwnProp("retreat") ? AIConfig.retreat : {}
+    nexusThreshold := retreat.HasOwnProp("nexusAtHpPercent") ? retreat.nexusAtHpPercent : 0.12
+    if (HpPercent <= nexusThreshold && HpPercent > 0) {
+        newState := "RETREATING"
+    }
+    ; === HIGH: Heal check ===
+    else if (HpPercent <= GetHealthThreshold("lowThreshold", 0.4)) {
+        newState := "HEALING"
+    }
+    ; === MEDIUM-HIGH: Check frame matches for threats/enemies/loot ===
+    else if (FrameMatches.Length > 0) {
+        topMatch := FrameMatches[1]  ; Highest scored match
+        cat := topMatch.category
+
+        if (cat = "projectile" || cat = "threat") {
+            newState := "DODGING"
+            ; Track as threat
+            TrackThreat(topMatch.fx, topMatch.fy, topMatch.ruleId)
+        }
+        else if (cat = "enemy") {
+            ; Only fight if HP is OK
+            if (HpPercent > GetHealthThreshold("lowThreshold", 0.4) * 0.8)
+                newState := "FIGHTING"
+            else
+                newState := "HEALING"
+        }
+        else if (cat = "loot") {
+            if (!HasNearbyThreats(topMatch.fx, topMatch.fy, 120))
+                newState := "LOOTING"
+        }
+    }
+
+    ; State change tracking
+    if (newState != BotState) {
+        PrevState := BotState
+        BotState := newState
+        StateTimer := A_TickCount
+        AIStats.stateChanges++
+    }
+}
+
+GetHealthThreshold(name, default) {
+    global AIConfig
+    if AIConfig.HasOwnProp("health") && AIConfig.health.HasOwnProp(name)
+        return AIConfig.health.%name%
+    return default
+}
+
+; ==============================================================================
+; EXECUTION ENGINE - Do the thing
+; ==============================================================================
+
+ExecuteCurrentState(hwnd, perception) {
+    global BotState, FrameMatches, Running, AIStats, Actions
+
+    if !Running || !WinActive("ahk_id " hwnd)
+        return
+
+    if (BotState = "IDLE") {
+        ; Nothing to do, chill
+        return
+    }
+    else if (BotState = "RETREATING") {
+        ExecuteRetreat(hwnd, perception)
+        AIStats.retreats++
+    }
+    else if (BotState = "HEALING") {
+        ExecuteHeal(hwnd, perception)
+        AIStats.heals++
+    }
+    else if (BotState = "DODGING") {
+        if (FrameMatches.Length > 0) {
+            top := FrameMatches[1]
+            ExecuteDodge(hwnd, perception, top.fx, top.fy)
+            MarkCooldown(hwnd, top.ruleId)
+            AIStats.dodges++
+        }
+    }
+    else if (BotState = "FIGHTING") {
+        if (FrameMatches.Length > 0) {
+            ; Find highest-scored enemy match
+            for m in FrameMatches {
+                if (m.category = "enemy") {
+                    ExecuteFight(hwnd, perception, m)
+                    MarkCooldown(hwnd, m.ruleId)
+                    AIStats.fights++
+                    break
+                }
+            }
+        }
+    }
+    else if (BotState = "LOOTING") {
+        if (FrameMatches.Length > 0) {
+            for m in FrameMatches {
+                if (m.category = "loot") {
+                    ExecuteLoot(hwnd, perception, m)
+                    MarkCooldown(hwnd, m.ruleId)
+                    AIStats.loots++
+                    break
+                }
+            }
+        }
+    }
+
+    ; Also execute any rule-specific actions from the matched rules
+    if (FrameMatches.Length > 0 && BotState != "RETREATING") {
+        top := FrameMatches[1]
+        if (top.rule.HasOwnProp("action") && Actions.Has(top.rule.action)) {
+            action := Actions[top.rule.action]
+            ExecuteAction(action, top.rule, hwnd, top.fx, top.fy, perception.x, perception.y, perception.w, perception.h, top.imgPath)
+        }
+    }
+}
+
+; ==============================================================================
+; STATE EXECUTORS
+; ==============================================================================
+
+ExecuteRetreat(hwnd, perception) {
+    global AIConfig, Running, DeathCount
+
+    retreat := AIConfig.HasOwnProp("retreat") ? AIConfig.retreat : {}
+    nexusKey := retreat.HasOwnProp("nexusKey") ? retreat.nexusKey : "r"
+    panicMs := retreat.HasOwnProp("panicNexusMs") ? retreat.panicNexusMs : 200
+
+    ; PANIC NEXUS - smash that key
+    Send("{" nexusKey "}")
+    Sleep(panicMs)
+    Send("{" nexusKey "}")  ; Double tap for safety
+
+    ; Record death event
+    RecordMemoryEvent("retreat_nexus", perception.cx, perception.cy)
+    DeathCount++
+}
+
+ExecuteHeal(hwnd, perception) {
+    global AIConfig, LastHealTick, Running
+
+    health := AIConfig.HasOwnProp("health") ? AIConfig.health : {}
+    healKey := health.HasOwnProp("healKey") ? health.healKey : "v"
+    healCd := health.HasOwnProp("healCooldownMs") ? health.healCooldownMs : 1500
+
+    ; Don't spam heal - respect cooldown
+    if (A_TickCount - LastHealTick < healCd)
+        return
+
+    Send("{" healKey "}")
+    LastHealTick := A_TickCount
+
+    ; Also dodge if there are threats while healing
+    if (FrameMatches.Length > 0) {
+        top := FrameMatches[1]
+        if (top.category = "projectile" || top.category = "threat")
+            ExecuteDodge(hwnd, perception, top.fx, top.fy)
+    }
+}
+
+ExecuteDodge(hwnd, perception, threatX, threatY) {
+    global AIConfig, Running
+
+    dodge := AIConfig.HasOwnProp("dodge") ? AIConfig.dodge : {}
+    strategy := dodge.HasOwnProp("strategy") ? dodge.strategy : "perpendicular"
+    minTap := dodge.HasOwnProp("minTapMs") ? dodge.minTapMs : 25
+    maxTap := dodge.HasOwnProp("maxTapMs") ? dodge.maxTapMs : 65
+
+    cx := perception.cx
+    cy := perception.cy
+
+    if (strategy = "perpendicular") {
+        ; Move perpendicular to threat direction
+        dx := threatX - cx
+        dy := threatY - cy
+
+        if (Abs(dy) > Abs(dx)) {
+            ; Threat is above/below - dodge left/right
+            key := (dx < 0) ? "d" : "a"
+        } else {
+            ; Threat is left/right - dodge up/down
+            key := (dy < 0) ? "s" : "w"
+        }
+    }
+    else if (strategy = "away") {
+        ; Run directly away from threat
+        dx := cx - threatX
+        dy := cy - threatY
+        if (Abs(dx) > Abs(dy))
+            key := (dx > 0) ? "d" : "a"
+        else
+            key := (dy > 0) ? "s" : "w"
+    }
+    else {
+        ; Random dodge as fallback
+        keys := ["w", "a", "s", "d"]
+        key := keys[Random(1, 4)]
+    }
+
+    ; Safe zone bias: prefer dodging toward center of screen
+    safeZoneBias := dodge.HasOwnProp("safeZoneBias") ? dodge.safeZoneBias : 0.6
+    if (Random(1, 100) <= Round(safeZoneBias * 100)) {
+        ; Override with center-biased direction
+        if (cx < perception.x + perception.w * 0.35)
+            key := "d"
+        else if (cx > perception.x + perception.w * 0.65)
+            key := "a"
+    }
+
+    tapMs := Random(minTap, maxTap)
+    Send("{" key " down}")
+    Sleep(tapMs)
+    Send("{" key " up}")
+
+    ; Double tap for extra distance
+    doubleTapChance := dodge.HasOwnProp("doubleTapChance") ? dodge.doubleTapChance : 0.3
+    if (Random(1, 100) <= Round(doubleTapChance * 100)) {
+        gapMs := dodge.HasOwnProp("doubleTapGapMs") ? dodge.doubleTapGapMs : 40
+        Sleep(gapMs)
+        Send("{" key " down}")
+        Sleep(Random(minTap, maxTap))
+        Send("{" key " up}")
+    }
+}
+
+ExecuteFight(hwnd, perception, matchData) {
+    global AIConfig, Running, LastAbilityTick, TargetLock, HpPercent
+
+    combat := AIConfig.HasOwnProp("combat") ? AIConfig.combat : {}
+    maxMs := combat.HasOwnProp("maxEngageMs") ? combat.maxEngageMs : 3000
+    jitter := combat.HasOwnProp("clickJitterPx") ? combat.clickJitterPx : 10
+    disengageHp := combat.HasOwnProp("disengageAtHpPercent") ? combat.disengageAtHpPercent : 0.25
+    abilityInterval := combat.HasOwnProp("abilityIntervalMs") ? combat.abilityIntervalMs : 800
+
+    fx := matchData.fx
+    fy := matchData.fy
+    imgPath := matchData.imgPath
+
+    ; Lock onto target
+    TargetLock := {active: true, x: fx, y: fy, img: imgPath, since: A_TickCount}
+
+    timeout := A_TickCount + maxMs
+
+    while (A_TickCount < timeout && Running && WinActive("ahk_id " hwnd)) {
+        ; Disengage if HP drops too low
+        if (HpPercent <= disengageHp) {
+            TargetLock.active := false
+            return
+        }
+
+        ; Jittered click on target
+        jx := fx + Random(-jitter, jitter)
+        jy := fy + Random(-jitter, jitter)
+        MouseMove(jx, jy, 0)
+        Click()
+
+        ; Ability rotation on cooldown
+        if (A_TickCount - LastAbilityTick > abilityInterval) {
+            if combat.HasOwnProp("abilityRotation") {
+                for k in combat.abilityRotation {
+                    Send(k)
+                    Sleep(Random(20, 40))
+                }
+            }
+            LastAbilityTick := A_TickCount
+        }
+
+        ; Reacquire target: check if enemy is still there
+        reacquire := combat.HasOwnProp("reacquireTarget") ? combat.reacquireTarget : true
+        if reacquire {
+            try {
+                if ImageSearch(&nx, &ny, fx - 50, fy - 50, fx + 50, fy + 50, "*40 " imgPath) {
+                    fx := nx
+                    fy := ny
+                } else {
+                    ; Target gone
+                    break
+                }
+            }
+        }
+
+        Sleep(60)
+    }
+
+    TargetLock.active := false
+}
+
+ExecuteLoot(hwnd, perception, matchData) {
+    global AIConfig, Running
+
+    loot := AIConfig.HasOwnProp("loot") ? AIConfig.loot : {}
+    pickupDelay := loot.HasOwnProp("pickupDelayMs") ? loot.pickupDelayMs : 200
+
+    ; Move to bag and click
+    MouseMove(matchData.fx, matchData.fy, 2)
+    Sleep(Random(80, 150))
+    Click()
+    Sleep(pickupDelay)
+}
+
+; ==============================================================================
+; ACTIONS (rule-triggered, works alongside AI)
 ; ==============================================================================
 
 ExecuteAction(action, rule, hwnd, fx, fy, x, y, w, h, imgPath) {
+    global Running, HpPercent
+
     for step in action.steps {
         if !Running || !WinActive("ahk_id " hwnd)
             break
 
+        ; Skip combat actions if HP is too low (AI override)
+        if (step.type = "targetAndAttackUntilGone" && HpPercent < 0.25)
+            continue
+
         if (step.type == "targetAndAttackUntilGone") {
-            timeout := A_TickCount + 1500 
+            timeout := A_TickCount + 1500
             while (A_TickCount < timeout && Running && WinActive("ahk_id " hwnd)) {
-                ; Jitter the click so it's human-like
                 jx := fx + Random(4, 12)
                 jy := fy + Random(4, 12)
-                
                 MouseMove(jx, jy, 0)
                 Click()
-                
+
                 if step.HasOwnProp("sequence") {
                     for k in step.sequence {
                         Send(k)
                         Sleep(Random(20, 40))
                     }
                 }
-                
-                ; Only keep attacking if the enemy is still visible
-                if !ImageSearch(&nx, &ny, fx-50, fy-50, fx+50, fy+50, "*40 " imgPath)
-                    break
-                Sleep(60) 
+
+                try {
+                    if !ImageSearch(&nx, &ny, fx - 50, fy - 50, fx + 50, fy + 50, "*40 " imgPath)
+                        break
+                }
+                Sleep(60)
             }
         }
         else if (step.type == "dodgePerpendicularAdvanced") {
-            cx := x + (w//2), cy := y + (h//2)
-            key := (Abs(fy-cy) > Abs(fx-cx)) ? (fx < cx ? "d" : "a") : (fy < cy ? "s" : "w")
+            cx := x + (w // 2), cy := y + (h // 2)
+            key := (Abs(fy - cy) > Abs(fx - cx)) ? (fx < cx ? "d" : "a") : (fy < cy ? "s" : "w")
             Send("{" key " down}"), Sleep(50), Send("{" key " up}")
         }
         else if (step.type == "chatSpam") {
-            ; One-shot chat message from action config
             chatMsg := step.HasOwnProp("message") ? step.message : "gg"
             SendChatMessage(chatMsg)
             if (step.HasOwnProp("randomizeDelay") && step.randomizeDelay) {
@@ -197,6 +742,99 @@ ExecuteAction(action, rule, hwnd, fx, fy, x, y, w, h, imgPath) {
                 Sleep(Random(minD, maxD))
             }
         }
+    }
+}
+
+; ==============================================================================
+; THREAT TRACKING
+; ==============================================================================
+
+TrackThreat(tx, ty, id) {
+    global ThreatList, AIConfig
+    maxTracked := 8
+    if AIConfig.HasOwnProp("threat")
+        maxTracked := AIConfig.threat.HasOwnProp("maxTracked") ? AIConfig.threat.maxTracked : 8
+
+    ; Add new threat
+    ThreatList.Push({x: tx, y: ty, id: id, tick: A_TickCount})
+
+    ; Cap list size
+    while (ThreatList.Length > maxTracked)
+        ThreatList.RemoveAt(1)
+}
+
+HasNearbyThreats(px, py, radius) {
+    global ThreatList
+    for t in ThreatList {
+        dist := Sqrt((t.x - px) ** 2 + (t.y - py) ** 2)
+        if (dist < radius && (A_TickCount - t.tick) < 3000)
+            return true
+    }
+    return false
+}
+
+IsRecentThreat(px, py) {
+    global ThreatList
+    for t in ThreatList {
+        dist := Sqrt((t.x - px) ** 2 + (t.y - py) ** 2)
+        if (dist < 80 && (A_TickCount - t.tick) < 2000)
+            return true
+    }
+    return false
+}
+
+DecayThreats() {
+    global ThreatList, AIConfig
+    decayMs := 2000
+    if AIConfig.HasOwnProp("threat")
+        decayMs := AIConfig.threat.HasOwnProp("decayMs") ? AIConfig.threat.decayMs : 2000
+
+    i := ThreatList.Length
+    while (i >= 1) {
+        if (A_TickCount - ThreatList[i].tick > decayMs)
+            ThreatList.RemoveAt(i)
+        i--
+    }
+}
+
+; ==============================================================================
+; MEMORY SYSTEM
+; ==============================================================================
+
+RecordMemoryEvent(eventType, px, py) {
+    global Memory, AIConfig
+    maxEvents := 100
+    if AIConfig.HasOwnProp("memory")
+        maxEvents := AIConfig.memory.HasOwnProp("maxEvents") ? AIConfig.memory.maxEvents : 100
+
+    Memory.Push({type: eventType, x: px, y: py, tick: A_TickCount})
+
+    while (Memory.Length > maxEvents)
+        Memory.RemoveAt(1)
+}
+
+UpdateMemory() {
+    global BotState
+    ; Record state transitions for pattern analysis
+    static lastRecordedState := ""
+    if (BotState != lastRecordedState) {
+        RecordMemoryEvent("state_" BotState, 0, 0)
+        lastRecordedState := BotState
+    }
+}
+
+; ==============================================================================
+; AI CONFIG LOADING
+; ==============================================================================
+
+LoadAIConfig() {
+    global AIConfig, A_ScriptDir
+    try {
+        raw := MiniJSON.Load(FileRead(A_ScriptDir "\ai_config.json"))
+        AIConfig := raw.ai
+    } catch as err {
+        ; Defaults will be used if config missing
+        AIConfig := {}
     }
 }
 
@@ -863,13 +1501,17 @@ ShowSpamStats() {
 
 ReloadConfig() {
     global ImageCache, ChatMessages, ChatMsgIndex, ChatHistory, ChatPoolIndex
+    global ThreatList, Memory
     ImageCache := Map()
     ChatMessages := []
     ChatMsgIndex := 0
     ChatHistory := []
     ChatPoolIndex := Map()
+    ThreatList := []
+    Memory := []
     LoadConfigs()
+    LoadAIConfig()
     LoadChatConfig()
-    ToolTip("Reloaded all configs + " ChatMessages.Length " chat messages")
+    ToolTip("Reloaded: rules + AI brain + " ChatMessages.Length " chat msgs")
     SetTimer(() => ToolTip(), -1500)
 }

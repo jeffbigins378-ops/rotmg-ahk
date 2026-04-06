@@ -1,0 +1,102 @@
+{
+  "ai": {
+    "enabled": true,
+    "tickRateMs": 35,
+    "debug": false,
+
+    "personality": {
+      "mode": "balanced",
+      "aggressionWeight": 0.6,
+      "survivalWeight": 0.9,
+      "greedWeight": 0.4,
+      "cautionRadius": 0.3
+    },
+
+    "states": {
+      "IDLE":       { "priority": 0, "description": "Nothing detected, standing by" },
+      "FIGHTING":   { "priority": 5, "description": "Engaging an enemy target" },
+      "DODGING":    { "priority": 9, "description": "Evading incoming projectiles" },
+      "HEALING":    { "priority": 8, "description": "HP is low, using healing ability" },
+      "LOOTING":    { "priority": 3, "description": "Picking up a nearby bag" },
+      "RETREATING": { "priority": 10, "description": "HP critical, moving to safety" }
+    },
+
+    "health": {
+      "enabled": true,
+      "barRegion": [0.02, 0.92, 0.22, 0.95],
+      "fullColor": "0x00FF00",
+      "lowColor": "0xFF0000",
+      "emptyColor": "0x333333",
+      "samplePoints": 10,
+      "lowThreshold": 0.40,
+      "criticalThreshold": 0.20,
+      "healKey": "v",
+      "healCooldownMs": 1500
+    },
+
+    "threat": {
+      "enabled": true,
+      "maxTracked": 8,
+      "decayMs": 2000,
+      "proximityWeight": 2.0,
+      "velocityWeight": 1.5,
+      "repeatWeight": 1.2,
+      "dangerZoneRadius": 0.15
+    },
+
+    "scoring": {
+      "basePriority": 1.0,
+      "hpMultiplierLow": 2.5,
+      "hpMultiplierCritical": 5.0,
+      "proximityBonus": 1.8,
+      "recentThreatBonus": 1.5,
+      "cooldownPenalty": 0.1,
+      "staleTargetDecay": 0.8
+    },
+
+    "memory": {
+      "enabled": true,
+      "maxEvents": 100,
+      "threatDecayMs": 5000,
+      "patternWindowMs": 10000,
+      "adaptAfterDeaths": 2,
+      "retreatBiasPerDeath": 0.15
+    },
+
+    "dodge": {
+      "strategy": "perpendicular",
+      "minTapMs": 25,
+      "maxTapMs": 65,
+      "doubleTapChance": 0.3,
+      "doubleTapGapMs": 40,
+      "predictive": true,
+      "safeZoneBias": 0.6
+    },
+
+    "combat": {
+      "abilityRotation": ["Space", "1"],
+      "abilityIntervalMs": 800,
+      "maxEngageMs": 3000,
+      "reacquireTarget": true,
+      "leadShots": true,
+      "clickJitterPx": 10,
+      "disengageAtHpPercent": 0.25
+    },
+
+    "retreat": {
+      "nexusKey": "r",
+      "nexusAtHpPercent": 0.12,
+      "retreatDirection": "center",
+      "retreatDurationMs": 600,
+      "panicNexusMs": 200
+    },
+
+    "loot": {
+      "enabled": true,
+      "bagRegion": [0.2, 0.2, 0.8, 0.8],
+      "pickupDelayMs": 200,
+      "onlyWhenSafe": true,
+      "safeCheckRadiusPx": 120
+    }
+  }
+}

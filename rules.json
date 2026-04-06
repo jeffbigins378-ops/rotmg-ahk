@@ -1,34 +1,96 @@
 {
   "rules": [
     {
-      "id": "projectile_dodge_fast_rule",
+      "id": "projectile_dodge_fast",
       "enabled": true,
-      "priority": 1,
+      "priority": 8,
+      "category": "projectile",
       "action": "dodge_projectile_fast",
-      "cooldown": 110,
-      "region": [
-        0.05,
-        0.05,
-        0.95,
-        0.95
-      ],
+      "cooldown": 80,
+      "region": [0.05, 0.05, 0.95, 0.95],
       "options": "*25",
       "imageFolder": "projectiles"
     },
     {
-      "id": "enemy_target_rule",
+      "id": "projectile_dodge_close",
       "enabled": true,
-      "priority": 2,
+      "priority": 10,
+      "category": "projectile",
+      "action": "dodge_projectile_fast",
+      "cooldown": 50,
+      "region": [0.25, 0.25, 0.75, 0.75],
+      "options": "*20",
+      "imageFolder": "projectiles",
+      "note": "Close-range projectiles get highest priority"
+    },
+    {
+      "id": "enemy_target_main",
+      "enabled": true,
+      "priority": 5,
+      "category": "enemy",
       "imageFolder": "enemies",
       "action": "target_enemy_until_gone",
       "cooldown": 80,
-      "region": [
-        0.08,
-        0.05,
-        0.92,
-        0.95
-      ],
+      "region": [0.08, 0.05, 0.92, 0.95],
       "options": "*25"
+    },
+    {
+      "id": "enemy_target_boss",
+      "enabled": true,
+      "priority": 7,
+      "category": "enemy",
+      "imageFolder": "bosses",
+      "action": "kill_and_celebrate",
+      "cooldown": 200,
+      "region": [0.1, 0.1, 0.9, 0.9],
+      "options": "*20",
+      "note": "Boss detection - higher priority than normal enemies"
+    },
+    {
+      "id": "loot_white_bag",
+      "enabled": true,
+      "priority": 6,
+      "category": "loot",
+      "imageFolder": "loot_white",
+      "action": "chat_white_bag_flex",
+      "cooldown": 3000,
+      "region": [0.15, 0.15, 0.85, 0.85],
+      "options": "*15",
+      "note": "White bags are rare - high priority to grab"
+    },
+    {
+      "id": "loot_cyan_bag",
+      "enabled": true,
+      "priority": 4,
+      "category": "loot",
+      "imageFolder": "loot_cyan",
+      "action": "chat_spam_on_sight",
+      "cooldown": 2000,
+      "region": [0.15, 0.15, 0.85, 0.85],
+      "options": "*20"
+    },
+    {
+      "id": "loot_pot_bag",
+      "enabled": true,
+      "priority": 2,
+      "category": "loot",
+      "imageFolder": "loot_pots",
+      "action": "chat_spam_on_sight",
+      "cooldown": 1500,
+      "region": [0.2, 0.2, 0.8, 0.8],
+      "options": "*25"
+    },
+    {
+      "id": "threat_aoe_warning",
+      "enabled": true,
+      "priority": 9,
+      "category": "threat",
+      "imageFolder": "aoe_markers",
+      "action": "dodge_projectile_fast",
+      "cooldown": 60,
+      "region": [0.1, 0.1, 0.9, 0.9],
+      "options": "*30",
+      "note": "Ground AoE indicators - dodge immediately"
     }
   ]
 }
